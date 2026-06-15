@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import org.apache.kafka.common.Uuid;
 import org.example.entities.UserInfo;
+import org.example.eventProducer.UserInfoProducer;
 import org.example.model.UserInfoDTO;
 import org.example.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,9 @@ public class UserDetailsServiceImpl implements UserDetailsService
     @Autowired
     private final PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private final UserInfoProducer userInfoProducer;
+
 
     private static final Logger log = LoggerFactory.getLogger(UserDetailsServiceImpl.class);
 
@@ -54,7 +58,7 @@ public class UserDetailsServiceImpl implements UserDetailsService
     }
 
     public Boolean signupUser(UserInfoDTO userInfoDTO){
-        //        ValidationUtil.validateUserAttributes(userInfoDTO);
+        //ValidationUtil.validateUserAttributes(userInfoDTO);
         userInfoDTO.setPassword(passwordEncoder.encode(userInfoDTO.getPassword()));
         if(Objects.nonNull(checkIfUserAlreadyExist(userInfoDTO))){
             return false;
@@ -62,6 +66,7 @@ public class UserDetailsServiceImpl implements UserDetailsService
         String userId = UUID.randomUUID().toString();
         userRepository.save(new UserInfo(userId, userInfoDTO.getUsername(), userInfoDTO.getPassword(), new HashSet<>()));
         // pushEventToQueue
+        userInfoProducer.sendEventToKafka(userInfoDTO);
         return true;
     }
 }
